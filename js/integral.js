@@ -81,8 +81,8 @@ const V_KOLAM = (() => {
   ];
 })();
 
-const toPx = (x, y, B) => [B.x + x / B.xm * B.w, B.y + B.h - y / B.ym * B.h];
-function axes(D, B, xl, yl, ticksX = 10, ticksY = 0) {
+export const toPx = (x, y, B) => [B.x + x / B.xm * B.w, B.y + B.h - y / B.ym * B.h];
+export function axes(D, B, xl, yl, ticksX = 10, ticksY = 0) {
   D.line([[B.x, B.y - 10], [B.x, B.y + B.h], [B.x + B.w + 10, B.y + B.h]], COL.ink, 4);
   D.arrow(B.x + B.w, B.y + B.h, B.x + B.w + 26, B.y + B.h, COL.ink, 4); D.arrow(B.x, B.y + 10, B.x, B.y - 20, COL.ink, 4);
   if (xl) D.text(xl, B.x + B.w + 26, B.y + B.h + 46, { size: 22, align: "right", color: COL.soft });
@@ -217,12 +217,12 @@ const V_KEHIDUPAN = [
 } }));
 
 // ---------- ALAT INTERAKTIF ----------
-function slider(label, min, max, step, val, on, unit = "") {
+export function slider(label, min, max, step, val, on, unit = "") {
   const out = h("output", {}, val + unit);
   const inp = h("input", { type: "range", min, max, step, value: val, "aria-label": label, oninput: (e) => { out.textContent = e.target.value + unit; on(+e.target.value); } });
   return h("div", { class: "slider" }, h("label", {}, label), inp, out);
 }
-const readout = (items) => h("div", { class: "readout" }, items.map(([k, el]) => h("div", {}, h("small", {}, k), el)));
+export const readout = (items) => h("div", { class: "readout" }, items.map(([k, el]) => h("div", {}, h("small", {}, k), el)));
 
 function wKotak() {
   let P = 5, L = 3, count = -1;
@@ -389,7 +389,8 @@ function wLatihan(onWin) {
 
 // ---------- PELAJARAN ----------
 export const integral = {
-  key: "integral", name: "Pulau Integral", emoji: "🏝️", icon: "∫", color: "integral",
+  key: "integral", name: "Pulau Integral", emoji: "🏝️", icon: "∫", hex: "#2ec4b6", tahap: 1,
+  blurb: "Menghitung luas bentuk melengkung dan menjumlahkan hal yang terus berubah, seperti jarak dan air.",
   intro: "Integral adalah cara pintar untuk menghitung luas bentuk yang melengkung dan menjumlahkan sesuatu yang terus berubah. Kita mulai dari yang paling dasar: luas kotak!",
   lessons: [
     { id: "i1", title: "Apa itu Luas?", sub: "Berkenalan dengan integral dan menghitung kotak", blocks: [

@@ -3,8 +3,20 @@ import { h, $, owlEl, owlSVG, progress, updateStars, sound, stopSpeak, toast, co
 import { makePlayer } from "./player.js";
 import { integral } from "./integral.js";
 import { matriks } from "./matriks.js";
+import { turunan } from "./turunan.js";
 
-const ISLANDS = { integral, matriks };
+// Materi disusun bertahap. Tambah materi baru: buat modulnya, masukkan ke ISLANDS dan ke salah satu tahap di STAGES.
+const ISLANDS = { integral, matriks, turunan };
+const STAGES = [
+  { n: 1, name: "Tahap 1 · Pulau Pertama", sub: "Mulai dari sini. Boleh pilih yang mana dulu.", islands: [integral, matriks] },
+  { n: 2, name: "Tahap 2 · Pulau Perubahan", sub: "Paling seru setelah menyelesaikan Pulau Integral.", islands: [turunan], fresh: true },
+];
+const SOON = [
+  ["🎲", "Peluang", "Seberapa besar kemungkinan dadu keluar angka 6?"],
+  ["📐", "Trigonometri", "Mengukur tinggi pohon hanya dengan segitiga dan bayangan."],
+  ["🧭", "Vektor", "Panah yang punya arah dan besar, rahasia navigasi kapal."],
+  ["🔢", "Pangkat & Logaritma", "Angka yang tumbuh berlipat ganda, seperti bakteri."],
+];
 const app = $("#app");
 
 function stopMedia() { document.querySelectorAll(".player").forEach((p) => p._stop && p._stop()); stopSpeak(); }
@@ -13,27 +25,45 @@ function nextLesson(I) { return I.lessons.find((l) => !progress.done(l.id)); }
 const crumbs = (...items) => h("nav", { class: "crumbs", "aria-label": "Lokasi" }, items.flatMap((it, i) => [i ? h("span", { class: "muted" }, "›") : null, it[1] ? h("a", { href: it[1] }, it[0]) : h("span", {}, it[0])]));
 
 // ---------- beranda ----------
+const islandDone = (I) => { const { d, n } = islandProgress(I); return d === n; };
+function islandCard(I) {
+  const { d, n } = islandProgress(I), nx = nextLesson(I), pre = I.after && ISLANDS[I.after];
+  return h("a", { class: `card island island-${I.key}`, href: `#/${I.key}` },
+    h("div", { class: "emoji" }, I.emoji), h("h2", {}, I.name), h("p", { style: { margin: 0 } }, I.blurb),
+    pre && !islandDone(pre) ? h("small", { class: "hint" }, `💡 Disarankan setelah ${pre.name}`) : null,
+    h("div", { class: "bar", "aria-label": `Kemajuan ${d} dari ${n}` }, h("i", { style: { width: (d / n * 100) + "%" } })),
+    h("small", { class: "muted", style: { fontWeight: 800 } }, `${d} dari ${n} selesai`),
+    h("span", { class: "btn" }, d === 0 ? "Mulai petualangan ▶" : nx ? `Lanjut: ${nx.title} ▶` : d < n ? "Ke Kuis Akhir 🏆" : "Ulangi ⟲"));
+}
+function continueCard() {
+  const last = store.get("last", ""); const [k, num] = last.split("/"); const I = ISLANDS[k], L = I && I.lessons[+num - 1];
+  if (!L) return null;
+  const target = progress.done(L.id) ? (nextLesson(I) ? `#/${I.key}/${I.lessons.indexOf(nextLesson(I)) + 1}` : `#/${I.key}`) : `#/${last}`;
+  const label = progress.done(L.id) ? (nextLesson(I) ? `${I.name} · ${nextLesson(I).title}` : `${I.name} · Kuis Akhir`) : `${I.name} · Pelajaran ${num}: ${L.title}`;
+  return h("a", { class: `card continue island-${I.key}`, href: target }, h("span", { class: "e" }, I.emoji), h("span", { class: "t" }, h("small", {}, "Lanjutkan belajar"), h("b", {}, label)), h("span", { class: "btn small" }, "▶"));
+}
 function home() {
-  const isl = (I, blurb) => {
-    const { d, n } = islandProgress(I), nx = nextLesson(I);
-    return h("a", { class: `card island island-${I.key}`, href: `#/${I.key}` },
-      h("div", { class: "emoji" }, I.key === "integral" ? "🏝️" : "🏰"), h("h2", {}, I.name), h("p", { style: { margin: 0 } }, blurb),
-      h("div", { class: "bar", "aria-label": `Kemajuan ${d} dari ${n}` }, h("i", { style: { width: (d / n * 100) + "%" } })),
-      h("small", { class: "muted", style: { fontWeight: 800 } }, `${d} dari ${n} selesai`),
-      h("span", { class: "btn" }, d === 0 ? "Mulai petualangan ▶" : nx ? `Lanjut: ${nx.title} ▶` : "Ulangi / Kuis ▶"));
-  };
+  const all = Object.values(ISLANDS), lessons = all.flatMap((I) => I.lessons), doneL = lessons.filter((l) => progress.done(l.id)).length;
   return h("div", {},
     h("section", { class: "hero" },
-      h("div", {}, h("span", { class: "chip" }, "Untuk anak kelas 5 SD 🎒"), h("h1", {}, "Belajar ", h("span", { style: { color: "var(--teal)" } }, "Integral"), " & ", h("span", { style: { color: "var(--purple)" } }, "Matriks"), " itu seru!"),
-        h("p", {}, "Integral dan matriks biasanya dipelajari anak SMA dan kuliah. Tapi idenya sebenarnya sederhana! Bersama ", h("b", {}, "Kak Owi"), ", kamu akan menonton video, bermain, dan mencoba sendiri, langkah demi langkah.")),
+      h("div", {}, h("span", { class: "chip" }, "Untuk anak kelas 5 SD 🎒"), h("h1", {}, "Petualangan ", h("span", { style: { color: "var(--teal)" } }, "Matematika"), " ", h("span", { style: { color: "var(--purple)" } }, "Ajaib"), "!"),
+        h("p", {}, "Integral, matriks, turunan… biasanya dipelajari anak SMA dan kuliah. Tapi idenya sebenarnya sederhana! Bersama ", h("b", {}, "Kak Owi"), ", kamu akan menjelajahi pulau demi pulau: menonton video, bermain, dan mencoba sendiri.")),
       owlEl("hero-owl")),
-    h("div", { class: "islands" },
-      isl(integral, "Menghitung luas bentuk melengkung dan menjumlahkan hal yang terus berubah, seperti jarak dan air."),
-      isl(matriks, "Menyusun angka dengan rapi, lalu menjumlah dan mengalikannya. Rahasia di balik game dan foto!")),
+    continueCard(),
+    h("div", { class: "stats" },
+      h("div", { class: "card" }, h("b", {}, String(progress.stars())), h("small", {}, "⭐ bintang")),
+      h("div", { class: "card" }, h("b", {}, `${doneL}/${lessons.length}`), h("small", {}, "📘 pelajaran selesai")),
+      h("div", { class: "card" }, h("b", {}, `${all.filter(islandDone).length}/${all.length}`), h("small", {}, "🏝️ pulau ditaklukkan"))),
+    STAGES.map((S) => h("section", { class: "stage" },
+      h("div", { class: "stage-head" }, h("span", { class: "stage-num" }, String(S.n)), h("div", {}, h("h2", {}, S.name, S.fresh ? h("span", { class: "new" }, "BARU") : null), h("p", { class: "muted" }, S.sub))),
+      h("div", { class: "islands" }, S.islands.map(islandCard)))),
+    h("section", { class: "stage" },
+      h("div", { class: "stage-head" }, h("span", { class: "stage-num soon" }, "🔒"), h("div", {}, h("h2", {}, "Pulau Berikutnya"), h("p", { class: "muted" }, "Sedang dibangun Kak Owi. Akan dibuka satu per satu!"))),
+      h("div", { class: "islands soon-grid" }, SOON.map(([e, t, s]) => h("div", { class: "card island soon", "aria-disabled": "true" }, h("div", { class: "emoji" }, e), h("h3", {}, t), h("p", { style: { margin: 0 } }, s), h("small", { class: "muted", style: { fontWeight: 800 } }, "🔒 Segera hadir"))))),
     h("section", { class: "how" },
       [["🎬", "Tonton video", "Ada suara Kak Owi yang menjelaskan"], ["🕹️", "Coba sendiri", "Geser, klik, dan lihat yang terjadi"], ["✅", "Jawab soal", "Dapatkan bintang ⭐ di setiap pelajaran"], ["🏆", "Kuis & sertifikat", "Selesaikan kuis untuk sertifikat"]]
         .map(([e, t, s]) => h("div", { class: "card" }, h("div", { class: "e" }, e), h("b", {}, t), h("div", { class: "muted", style: { fontSize: ".92rem" } }, s)))),
-    h("p", { class: "center muted", style: { marginTop: "22px" } }, "💡 Saran: mulai dari Pulau Integral pelajaran 1, lalu ikuti urutannya. Setiap pelajaran sekitar 10–15 menit."));
+    h("p", { class: "center muted", style: { marginTop: "22px" } }, "💡 Saran urutan: Pulau Integral → Pulau Matriks → Pulau Turunan. Setiap pelajaran sekitar 10–15 menit."));
 }
 
 // ---------- peta pulau ----------
@@ -41,13 +71,19 @@ function islandPage(I) {
   const nx = nextLesson(I);
   return h("div", { class: `island-${I.key}` },
     crumbs(["🏠 Beranda", "#/"], [I.name]),
-    h("div", { class: "island-head" }, h("div", { class: "emoji" }, I.key === "integral" ? "🏝️" : "🏰"), h("div", {}, h("h1", { style: { margin: 0 } }, I.name), h("p", { style: { margin: 0 } }, I.intro))),
+    h("div", { class: "island-head" }, h("div", { class: "emoji" }, I.emoji), h("div", {}, h("span", { class: "chip" }, `Tahap ${I.tahap}`), h("h1", { style: { margin: 0 } }, I.name), h("p", { style: { margin: 0 } }, I.intro))),
     h("ol", { class: "path" },
       I.lessons.map((l, i) => h("li", {}, h("a", { class: "card step" + (progress.done(l.id) ? " done" : ""), href: `#/${I.key}/${i + 1}` },
         h("span", { class: "num" }, progress.done(l.id) ? "✓" : String(i + 1)),
         h("span", { class: "t" }, h("b", {}, l.title), h("span", {}, l.sub + (nx === l ? " · 👉 mulai dari sini" : ""))), h("span", { class: "go", "aria-hidden": "true" }, "▶")))),
       h("li", {}, h("a", { class: "card step quiz" + (progress.done(I.key + "-kuis") ? " done" : ""), href: `#/${I.key}/kuis` },
-        h("span", { class: "num" }, progress.done(I.key + "-kuis") ? "✓" : "🏆"), h("span", { class: "t" }, h("b", {}, "Kuis Akhir & Sertifikat"), h("span", {}, `${I.quiz.length} soal · uji pemahamanmu`)), h("span", { class: "go", "aria-hidden": "true" }, "▶")))));
+        h("span", { class: "num" }, progress.done(I.key + "-kuis") ? "✓" : "🏆"), h("span", { class: "t" }, h("b", {}, "Kuis Akhir & Sertifikat"), h("span", {}, `${I.quiz.length} soal · uji pemahamanmu`)), h("span", { class: "go", "aria-hidden": "true" }, "▶")))),
+    otherIslands(I));
+}
+function otherIslands(I) {
+  const others = Object.values(ISLANDS).filter((o) => o !== I);
+  return h("section", { class: "others" }, h("h3", {}, "🧭 Pulau lainnya"),
+    h("div", { class: "row" }, others.map((o) => h("a", { class: `btn white island-${o.key}`, href: `#/${o.key}` }, `${o.emoji} ${o.name}${islandDone(o) ? " ✓" : ""}`))));
 }
 
 // ---------- pelajaran ----------
@@ -66,6 +102,7 @@ function sectionCard(tag, title, body) { return h("section", { class: "card" }, 
 
 function lessonPage(I, n) {
   const L = I.lessons[n - 1]; if (!L) return notFound();
+  store.set("last", `${I.key}/${n}`);
   const prev = n > 1 ? `#/${I.key}/${n - 1}` : `#/${I.key}`, next = n < I.lessons.length ? `#/${I.key}/${n + 1}` : `#/${I.key}/kuis`;
   const blocks = L.blocks.map((b) => {
     switch (b.t) {
@@ -124,7 +161,7 @@ function quizPage(I) {
 
 function certificate(I, name, score) {
   const W = 1400, H = 990, cv = h("canvas", { width: W, height: H }), g = cv.getContext("2d");
-  const col = I.key === "integral" ? "#2ec4b6" : "#8e5cf7";
+  const col = I.hex || "#2ec4b6";
   g.fillStyle = "#fff8ec"; g.fillRect(0, 0, W, H); g.strokeStyle = col; g.lineWidth = 26; g.strokeRect(30, 30, W - 60, H - 60); g.strokeStyle = "#ffd23f"; g.lineWidth = 8; g.strokeRect(66, 66, W - 132, H - 132);
   const t = (s, y, size, c = "#26293d", w = 800) => { g.font = `${w} ${size}px "Baloo 2", "Nunito", sans-serif`; g.fillStyle = c; g.textAlign = "center"; g.fillText(s, W / 2, y); };
   t("SERTIFIKAT", 220, 96, col); t("Petualang Matematika Ajaib", 285, 40, "#5b5f78", 700); t("diberikan kepada", 380, 36, "#5b5f78", 600);
@@ -141,10 +178,12 @@ function certificate(I, name, score) {
 function parents() {
   return h("div", {}, crumbs(["🏠 Beranda", "#/"], ["Catatan untuk Orang Tua"]), h("h1", {}, "Catatan untuk Orang Tua"),
     h("section", { class: "card story", html: `
-      <p><b>Tujuan halaman ini</b> adalah mengenalkan <b>ide dasar</b> integral dan matriks kepada anak kelas 5 SD. Kami tidak mengejar kemampuan mengerjakan soal SMA, tetapi pemahaman intuitif yang kuat.</p>
+      <p><b>Tujuan halaman ini</b> adalah mengenalkan <b>ide dasar</b> matematika SMA (integral, matriks, turunan, dan materi lain yang menyusul) kepada anak kelas 5 SD. Kami tidak mengejar kemampuan mengerjakan soal SMA, tetapi pemahaman intuitif yang kuat.</p>
+      <p><b>Materi dibuka bertahap.</b> Tahap 1: Pulau Integral dan Pulau Matriks. Tahap 2: Pulau Turunan (sebaiknya setelah Pulau Integral, karena turunan adalah kebalikan integral). Berikutnya direncanakan: Peluang, Trigonometri, Vektor, serta Pangkat & Logaritma.</p>
       <ul>
         <li><b>Integral</b> dikenalkan sebagai <i>menjumlahkan irisan-irisan tipis</i>: dari luas kotak, kolam, irisan di bawah kurva, jarak dari kecepatan, hingga air dari keran. Rumus yang diajarkan hanya tiga: garis datar (c × a), garis miring (a × a ÷ 2), dan lengkung x² (a³ ÷ 3) sebagai pengayaan.</li>
         <li><b>Matriks</b> dikenalkan sebagai <i>tabel angka yang rapi</i>: baris, kolom, ordo, alamat elemen, penjumlahan, perkalian skalar, perkalian matriks (dengan cerita belanja), transformasi gambar, dan gambar piksel.</li>
+        <li><b>Turunan</b> dikenalkan sebagai <i>seberapa cepat sesuatu berubah</i>: laju tumbuh tanaman, kemiringan (naik ÷ maju), kecepatan dari grafik jarak, garis singgung lewat "kaca pembesar", puncak (turunan = 0), lalu jurus cepat y = x² → y' = 2x dan hubungannya dengan integral. Bilangan negatif hanya disinggung sebagai "turun / minus".</li>
         <li>Prasyarat: perkalian dan pembagian sederhana, serta luas persegi panjang. Pecahan setengah (½) dipakai sesekali.</li>
       </ul>
       <p><b>Cara memakai:</b> ikuti urutan pelajaran. Setiap pelajaran berisi video bersuara, alat interaktif, dan satu soal. Dampingi anak saat menonton video dan ajak ia menjelaskan kembali dengan kata-katanya sendiri, karena itu cara terbaik untuk memastikan ia paham.</p>

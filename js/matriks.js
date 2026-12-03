@@ -302,7 +302,8 @@ function wPiksel() {
 
 // ---------- PELAJARAN ----------
 export const matriks = {
-  key: "matriks", name: "Pulau Matriks", emoji: "🏰", icon: "[ ]", color: "matriks",
+  key: "matriks", name: "Pulau Matriks", emoji: "🏰", icon: "[ ]", hex: "#8e5cf7", tahap: 1,
+  blurb: "Menyusun angka dengan rapi, lalu menjumlah dan mengalikannya. Rahasia di balik game dan foto!",
   intro: "Matriks adalah cara menyusun angka dengan rapi dalam baris dan kolom. Komputer, game, dan kamera HP memakai matriks setiap detik!",
   lessons: [
     { id: "m1", title: "Matriks itu Tabel Angka", sub: "Baris, kolom, dan ordo", blocks: [
