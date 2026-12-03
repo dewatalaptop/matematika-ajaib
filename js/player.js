@@ -93,18 +93,29 @@ export function kit(g) {
   return D;
 }
 
-// ---------- pemutar ----------
+// ---------- suara Kak Owi (rekaman Gemini) ----------
+// audio/manifest.json: { "<idPelajaran>/<adegan>": { d: detik, h: hash teks } }. Rekaman dipakai hanya bila teks adegan
+// masih sama (hash cocok); kalau tidak ada / berubah, pemutar memakai suara bawaan perangkat.
+const hashSay = (s) => { let x = 5381; for (const c of s) x = ((x * 33) ^ c.codePointAt(0)) >>> 0; return x.toString(36); };
+let manifest = null;
+const manifestReady = fetch("audio/manifest.json").then((r) => (r.ok ? r.json() : {})).catch(() => ({})).then((m) => (manifest = m));
+
 const estDur = (s) => s.say ? Math.max(s.d || 0, s.say.length / 13 + 0.9) : (s.d || 3);
 
-export function makePlayer(title, scenes) {
-  const durs = scenes.map(estDur), total = durs.reduce((a, b) => a + b, 0);
-  const starts = durs.map((_, i) => durs.slice(0, i).reduce((a, b) => a + b, 0));
+export function makePlayer(title, scenes, vid) {
+  const clip = (i) => { const m = vid && manifest && manifest[`${vid}/${i + 1}`]; return m && scenes[i].say && m.h === hashSay(scenes[i].say) ? { url: `audio/${vid}/${i + 1}.mp3`, d: m.d } : null; };
+  let durs = scenes.map(estDur), total = 0, starts = [];
+  const timing = () => { durs = scenes.map((s, i) => { const c = clip(i); return c ? Math.max(s.d || 0, c.d + 0.6) : estDur(s); }); total = durs.reduce((a, b) => a + b, 0); starts = durs.map((_, i) => durs.slice(0, i).reduce((a, b) => a + b, 0)); };
+  timing();
+  const aud = new Audio(); aud.preload = "auto"; let usingClip = false;
   let idx = 0, t = 0, playing = false, last = 0, raf = 0, speaking = false, holdT = 0, started = false, finished = false;
   const C = makeCanvas(W, H, (g) => drawFrame(g));
   const D = kit(C.g);
   const cap = h("div", { class: "cap" }, "▶ Tekan tombol putar untuk menonton video.");
   const playBtn = h("button", { class: "play", "aria-label": "Putar / jeda", onclick: () => toggle() }, "▶");
-  const fill = h("i"); const bar = h("div", { class: "bar", role: "slider", "aria-label": "Posisi video", tabindex: "0" }, fill, ...starts.slice(1).map((s) => h("s", { style: { left: (s / total * 100) + "%" } })));
+  const fill = h("i"); const bar = h("div", { class: "bar", role: "slider", "aria-label": "Posisi video", tabindex: "0" });
+  const marks = () => bar.replaceChildren(fill, ...starts.slice(1).map((s) => h("s", { style: { left: (s / total * 100) + "%" } })));
+  marks(); manifestReady.then(() => { if (!started) { timing(); marks(); } });
   const time = h("span", { class: "time" }, "0:00");
   const restart = h("button", { "aria-label": "Ulang dari awal", onclick: () => { go(0); if (!playing) toggle(); } }, "⟲");
   const overlay = h("div", { class: "overlay", onclick: () => toggle() }, h("span", {}, "▶"), h("em", {}, "🎬 " + title));
@@ -119,18 +130,27 @@ export function makePlayer(title, scenes) {
   }
   function enter(i) {
     idx = i; t = 0; holdT = 0; cap.textContent = scenes[i].say || "";
-    if (playing && scenes[i].say) { speaking = true; const me = i; speak(scenes[i].say, () => { if (idx === me) speaking = false; }); } else speaking = false;
+    aud.pause(); usingClip = false;
+    const c = clip(i);
+    if (playing && c && sound.on) {   // rekaman Gemini
+      stopSpeak(); usingClip = true; speaking = true; const me = i;
+      aud.src = c.url; aud.muted = false; aud.currentTime = 0;
+      aud.onended = aud.onerror = () => { if (idx === me) speaking = false; };
+      const pr = aud.play(); if (pr) pr.catch(() => { if (idx === me) speaking = false; });
+      const n = clip(i + 1); if (n) { const pre = new Audio(); pre.preload = "auto"; pre.src = n.url; }
+    } else if (playing && scenes[i].say) { speaking = true; const me = i; speak(scenes[i].say, () => { if (idx === me) speaking = false; }); } else speaking = false;
   }
-  function go(i) { stopSpeak(); finished = false; enter(clamp(i, 0, scenes.length - 1)); C.redraw(); }
+  function go(i) { stopSpeak(); aud.pause(); finished = false; enter(clamp(i, 0, scenes.length - 1)); C.redraw(); }
   function loop(ts) {
     if (!root.isConnected) { stop(); return; }
     const dt = Math.min(0.1, (ts - last) / 1000); last = ts;
+    if (usingClip && !sound.on && !aud.paused) aud.pause();   // tombol 🔊 dimatikan saat video berjalan
     if (playing) {
       t += dt;
       if (t >= durs[idx]) {
         t = durs[idx]; holdT += dt;
         // tunggu narasi selesai (maks. sedikit lebih lama dari durasi adegan), lalu jeda singkat sebelum adegan berikutnya
-        const talking = sound.available() && (speechSynthesis.speaking || speechSynthesis.pending);   // perangkat tanpa suara: jangan menunggu
+        const talking = usingClip ? !aud.paused && !aud.ended : sound.available() && (speechSynthesis.speaking || speechSynthesis.pending);   // perangkat tanpa suara: jangan menunggu
         const waitVoice = speaking && talking && sound.on && holdT < durs[idx] * 0.9 + 3;
         if (!waitVoice && holdT > 0.35) {
           if (idx < scenes.length - 1) enter(idx + 1);
@@ -145,9 +165,9 @@ export function makePlayer(title, scenes) {
     overlay.remove(); started = true;
     if (finished) { finished = false; playing = true; playBtn.textContent = "❚❚"; enter(0); return; }
     playing = !playing; playBtn.textContent = playing ? "❚❚" : "▶";
-    if (playing) enter(idx); else { stopSpeak(); speaking = false; }   // lanjut = adegan ini diulang dari awal bersama narasinya
+    if (playing) enter(idx); else { stopSpeak(); aud.pause(); speaking = false; }   // lanjut = adegan ini diulang dari awal bersama narasinya
   }
-  function stop() { cancelAnimationFrame(raf); stopSpeak(); }
+  function stop() { cancelAnimationFrame(raf); stopSpeak(); aud.pause(); }
   bar.addEventListener("pointerdown", (e) => {
     const r = bar.getBoundingClientRect(), at = (e.clientX - r.left) / r.width * total; started = true; overlay.remove();
     let i = 0; while (i < scenes.length - 1 && starts[i + 1] <= at) i++; go(i);
@@ -155,6 +175,6 @@ export function makePlayer(title, scenes) {
   bar.addEventListener("keydown", (e) => { if (e.key === "ArrowRight") go(idx + 1); if (e.key === "ArrowLeft") go(idx - 1); });
   last = performance.now(); raf = requestAnimationFrame(loop);
   root._stop = stop;
-  root._api = { go, toggle, state: () => ({ idx, t, playing, finished, n: scenes.length }) };
+  root._api = { go, toggle, state: () => ({ idx, t, playing, finished, n: scenes.length, clip: usingClip, audio: !aud.paused }) };
   return root;
 }

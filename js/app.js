@@ -108,7 +108,7 @@ function lessonPage(I, n) {
     switch (b.t) {
       case "say": return h("div", { class: "say" }, owlEl("owl-mini"), h("div", { class: "bubble story", html: b.html }));
       case "text": return h("section", { class: "card story", html: b.html });
-      case "video": return sectionCard("🎬 Video", b.title, makePlayer(b.title, b.scenes));
+      case "video": return sectionCard("🎬 Video", b.title, makePlayer(b.title, b.scenes, L.id));
       case "widget": return sectionCard("🕹️ Coba", b.title, b.make(L));
       case "formula": return h("div", { class: "formula", html: b.html });
       case "tip": return h("div", { class: "tip story", html: b.html });
@@ -187,7 +187,7 @@ function parents() {
         <li>Prasyarat: perkalian dan pembagian sederhana, serta luas persegi panjang. Pecahan setengah (½) dipakai sesekali.</li>
       </ul>
       <p><b>Cara memakai:</b> ikuti urutan pelajaran. Setiap pelajaran berisi video bersuara, alat interaktif, dan satu soal. Dampingi anak saat menonton video dan ajak ia menjelaskan kembali dengan kata-katanya sendiri, karena itu cara terbaik untuk memastikan ia paham.</p>
-      <p><b>Suara narasi</b> memakai suara Bahasa Indonesia bawaan perangkat. Hasil terbaik di Google Chrome (laptop atau Android). Jika suara tidak terdengar, teks narasi tetap tampil di bawah video, dan suara bisa dinyalakan atau dimatikan dengan tombol 🔊 di pojok kanan atas.</p>
+      <p><b>Suara narasi</b> Kak Owi adalah rekaman suara AI Gemini (Google) yang natural, jadi terdengar sama di semua perangkat. Jika suatu saat sebuah rekaman belum tersedia, pemutar memakai suara Bahasa Indonesia bawaan perangkat. Teks narasi selalu tampil di bawah video, dan suara bisa dinyalakan atau dimatikan dengan tombol 🔊 di pojok kanan atas.</p>
       <p><b>Kemajuan dan bintang</b> disimpan di perangkat ini saja (tidak ada akun, tidak ada data yang dikirim).</p>` }),
     h("div", { class: "row", style: { marginTop: "16px" } }, h("a", { class: "btn", href: "#/" }, "◀ Kembali ke beranda"),
       h("button", { class: "btn white", onclick: () => { if (confirmReset()) { store.set("done", {}); updateStars(); toast("Kemajuan sudah diatur ulang."); } } }, "Atur ulang kemajuan")));
