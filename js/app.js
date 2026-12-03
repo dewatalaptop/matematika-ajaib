@@ -1,0 +1,177 @@
+// Aplikasi: rute (#/...), beranda, peta pulau, halaman pelajaran, kuis, sertifikat, catatan orang tua.
+import { h, $, owlEl, owlSVG, progress, updateStars, sound, stopSpeak, toast, confetti, store } from "./core.js";
+import { makePlayer } from "./player.js";
+import { integral } from "./integral.js";
+import { matriks } from "./matriks.js";
+
+const ISLANDS = { integral, matriks };
+const app = $("#app");
+
+function stopMedia() { document.querySelectorAll(".player").forEach((p) => p._stop && p._stop()); stopSpeak(); }
+function islandProgress(I) { const n = I.lessons.length + 1; const d = I.lessons.filter((l) => progress.done(l.id)).length + (progress.done(I.key + "-kuis") ? 1 : 0); return { d, n }; }
+function nextLesson(I) { return I.lessons.find((l) => !progress.done(l.id)); }
+const crumbs = (...items) => h("nav", { class: "crumbs", "aria-label": "Lokasi" }, items.flatMap((it, i) => [i ? h("span", { class: "muted" }, "›") : null, it[1] ? h("a", { href: it[1] }, it[0]) : h("span", {}, it[0])]));
+
+// ---------- beranda ----------
+function home() {
+  const isl = (I, blurb) => {
+    const { d, n } = islandProgress(I), nx = nextLesson(I);
+    return h("a", { class: `card island island-${I.key}`, href: `#/${I.key}` },
+      h("div", { class: "emoji" }, I.key === "integral" ? "🏝️" : "🏰"), h("h2", {}, I.name), h("p", { style: { margin: 0 } }, blurb),
+      h("div", { class: "bar", "aria-label": `Kemajuan ${d} dari ${n}` }, h("i", { style: { width: (d / n * 100) + "%" } })),
+      h("small", { class: "muted", style: { fontWeight: 800 } }, `${d} dari ${n} selesai`),
+      h("span", { class: "btn" }, d === 0 ? "Mulai petualangan ▶" : nx ? `Lanjut: ${nx.title} ▶` : "Ulangi / Kuis ▶"));
+  };
+  return h("div", {},
+    h("section", { class: "hero" },
+      h("div", {}, h("span", { class: "chip" }, "Untuk anak kelas 5 SD 🎒"), h("h1", {}, "Belajar ", h("span", { style: { color: "var(--teal)" } }, "Integral"), " & ", h("span", { style: { color: "var(--purple)" } }, "Matriks"), " itu seru!"),
+        h("p", {}, "Integral dan matriks biasanya dipelajari anak SMA dan kuliah. Tapi idenya sebenarnya sederhana! Bersama ", h("b", {}, "Kak Owi"), ", kamu akan menonton video, bermain, dan mencoba sendiri, langkah demi langkah.")),
+      owlEl("hero-owl")),
+    h("div", { class: "islands" },
+      isl(integral, "Menghitung luas bentuk melengkung dan menjumlahkan hal yang terus berubah, seperti jarak dan air."),
+      isl(matriks, "Menyusun angka dengan rapi, lalu menjumlah dan mengalikannya. Rahasia di balik game dan foto!")),
+    h("section", { class: "how" },
+      [["🎬", "Tonton video", "Ada suara Kak Owi yang menjelaskan"], ["🕹️", "Coba sendiri", "Geser, klik, dan lihat yang terjadi"], ["✅", "Jawab soal", "Dapatkan bintang ⭐ di setiap pelajaran"], ["🏆", "Kuis & sertifikat", "Selesaikan kuis untuk sertifikat"]]
+        .map(([e, t, s]) => h("div", { class: "card" }, h("div", { class: "e" }, e), h("b", {}, t), h("div", { class: "muted", style: { fontSize: ".92rem" } }, s)))),
+    h("p", { class: "center muted", style: { marginTop: "22px" } }, "💡 Saran: mulai dari Pulau Integral pelajaran 1, lalu ikuti urutannya. Setiap pelajaran sekitar 10–15 menit."));
+}
+
+// ---------- peta pulau ----------
+function islandPage(I) {
+  const nx = nextLesson(I);
+  return h("div", { class: `island-${I.key}` },
+    crumbs(["🏠 Beranda", "#/"], [I.name]),
+    h("div", { class: "island-head" }, h("div", { class: "emoji" }, I.key === "integral" ? "🏝️" : "🏰"), h("div", {}, h("h1", { style: { margin: 0 } }, I.name), h("p", { style: { margin: 0 } }, I.intro))),
+    h("ol", { class: "path" },
+      I.lessons.map((l, i) => h("li", {}, h("a", { class: "card step" + (progress.done(l.id) ? " done" : ""), href: `#/${I.key}/${i + 1}` },
+        h("span", { class: "num" }, progress.done(l.id) ? "✓" : String(i + 1)),
+        h("span", { class: "t" }, h("b", {}, l.title), h("span", {}, l.sub + (nx === l ? " · 👉 mulai dari sini" : ""))), h("span", { class: "go", "aria-hidden": "true" }, "▶")))),
+      h("li", {}, h("a", { class: "card step quiz" + (progress.done(I.key + "-kuis") ? " done" : ""), href: `#/${I.key}/kuis` },
+        h("span", { class: "num" }, progress.done(I.key + "-kuis") ? "✓" : "🏆"), h("span", { class: "t" }, h("b", {}, "Kuis Akhir & Sertifikat"), h("span", {}, `${I.quiz.length} soal · uji pemahamanmu`)), h("span", { class: "go", "aria-hidden": "true" }, "▶")))));
+}
+
+// ---------- pelajaran ----------
+function check(blk, onRight) {
+  const fb = h("div", { class: "feedback", role: "status" });
+  const opts = blk.opts.map((o, i) => h("button", { class: "opt", onclick: (e) => {
+    const ok = i === blk.a, b = e.currentTarget;
+    b.classList.add(ok ? "right" : "wrong");
+    fb.className = "feedback show " + (ok ? "good" : "bad");
+    fb.textContent = (ok ? "🎉 Benar! " : "Belum tepat, coba lagi ya. ") + (ok ? blk.why : "");
+    if (ok) { opts.forEach((x) => (x.disabled = true)); onRight(); } else b.disabled = true;
+  } }, o));
+  return h("div", { class: "check" }, h("p", { style: { fontWeight: 800, fontSize: "1.12rem" } }, blk.q), h("div", { class: "opts" }, opts), fb);
+}
+function sectionCard(tag, title, body) { return h("section", { class: "card" }, h("div", { class: "section-title" }, h("span", { class: "tag" }, tag), h("h3", {}, title)), body); }
+
+function lessonPage(I, n) {
+  const L = I.lessons[n - 1]; if (!L) return notFound();
+  const prev = n > 1 ? `#/${I.key}/${n - 1}` : `#/${I.key}`, next = n < I.lessons.length ? `#/${I.key}/${n + 1}` : `#/${I.key}/kuis`;
+  const blocks = L.blocks.map((b) => {
+    switch (b.t) {
+      case "say": return h("div", { class: "say" }, owlEl("owl-mini"), h("div", { class: "bubble story", html: b.html }));
+      case "text": return h("section", { class: "card story", html: b.html });
+      case "video": return sectionCard("🎬 Video", b.title, makePlayer(b.title, b.scenes));
+      case "widget": return sectionCard("🕹️ Coba", b.title, b.make(L));
+      case "formula": return h("div", { class: "formula", html: b.html });
+      case "tip": return h("div", { class: "tip story", html: b.html });
+      case "apps": return sectionCard("🌍 Di kehidupan", "Siapa yang memakainya?", h("div", { class: "apps" }, b.items.map(([e, t, p]) => h("div", { class: "app-card" }, h("div", { class: "e" }, e), h("b", {}, t), h("p", {}, p)))));
+      case "check": return sectionCard("✅ Cek pemahaman", "Jawab soal ini untuk dapat bintang", check(b, () => { const got = progress.mark(L.id); if (got) { confetti(); toast("⭐ Hebat! Kamu dapat 1 bintang."); } }));
+      default: return null;
+    }
+  });
+  return h("div", { class: `island-${I.key}` },
+    crumbs(["🏠 Beranda", "#/"], [I.name, `#/${I.key}`], [`Pelajaran ${n}`]),
+    h("div", { class: "lesson-top" }, h("div", { class: "num" }, String(n)), h("div", {}, h("h1", {}, L.title), h("div", { class: "muted", style: { fontWeight: 700 } }, L.sub))),
+    h("div", { class: "stack" }, blocks,
+      h("div", { class: "lesson-nav" }, h("a", { class: "btn white", href: prev }, "◀ Sebelumnya"), h("a", { class: "btn", href: next }, n < I.lessons.length ? "Pelajaran berikutnya ▶" : "Ke Kuis Akhir 🏆"))));
+}
+
+// ---------- kuis ----------
+function quizPage(I) {
+  let i = 0, score = 0; const res = [];
+  const box = h("section", { class: "card" });
+  const dots = () => h("div", { class: "dots" }, I.quiz.map((_, k) => h("i", { class: k < res.length ? (res[k] ? "ok" : "no") : k === i ? "on" : "" })));
+  const show = () => {
+    const Q = I.quiz[i], fb = h("div", { class: "feedback" }); let answered = false;
+    const nextB = h("button", { class: "btn", style: { marginTop: "12px", display: "none" }, onclick: () => { i++; i < I.quiz.length ? show() : finish(); } }, i < I.quiz.length - 1 ? "Soal berikutnya ▶" : "Lihat hasil 🏆");
+    const opts = Q.opts.map((o, k) => h("button", { class: "opt", onclick: (e) => {
+      if (answered) return; answered = true; const ok = k === Q.a; if (ok) score++; res.push(ok);
+      e.currentTarget.classList.add(ok ? "right" : "wrong"); if (!ok) opts[Q.a].classList.add("right"); opts.forEach((x) => (x.disabled = true));
+      fb.className = "feedback show " + (ok ? "good" : "bad"); fb.textContent = (ok ? "🎉 Benar! " : "Jawaban yang benar sudah ditandai hijau. ") + Q.why; nextB.style.display = "inline-flex";
+      box.querySelector(".dots").replaceWith(dots());
+    } }, o));
+    box.replaceChildren(h("div", { class: "quiz-head" }, h("b", {}, `Soal ${i + 1} dari ${I.quiz.length}`), dots()), h("div", { class: "check" }, h("p", { style: { fontWeight: 800, fontSize: "1.2rem" } }, Q.q), h("div", { class: "opts" }, opts), fb), nextB);
+  };
+  const finish = () => {
+    const stars = score >= I.quiz.length - 1 ? 3 : score >= Math.ceil(I.quiz.length * .6) ? 2 : 1;
+    progress.mark(I.key + "-kuis", stars); if (stars >= 2) confetti(200);
+    const name = h("input", { class: "name-in", placeholder: "Tulis namamu", value: store.get("nama", ""), "aria-label": "Nama untuk sertifikat" });
+    const cw = h("div", { class: "cert-wrap" });
+    const makeCert = () => { store.set("nama", name.value.trim()); const cv = certificate(I, name.value.trim() || "Pelajar Hebat", score); cw.replaceChildren(cv, h("div", { class: "row", style: { justifyContent: "center" } }, h("a", { class: "btn yellow", href: cv.toDataURL("image/png"), download: `Sertifikat ${I.name} - ${name.value.trim() || "Pelajar"}.png` }, "⬇️ Simpan sertifikat"))); };
+    box.replaceChildren(h("div", { class: "result" },
+      h("div", { class: "stars", "aria-label": `${stars} bintang` }, "⭐".repeat(stars) + "☆".repeat(3 - stars)),
+      h("h2", {}, `Skor kamu ${score} dari ${I.quiz.length}`),
+      h("p", {}, stars === 3 ? "Luar biasa! Kamu benar-benar paham. 🏆" : stars === 2 ? "Bagus sekali! Sedikit lagi sempurna. 💪" : "Tidak apa-apa! Ulangi pelajarannya lalu coba lagi, pasti bisa. 🌱"),
+      h("div", { class: "row", style: { justifyContent: "center" } }, h("button", { class: "btn white", onclick: () => { i = 0; score = 0; res.length = 0; show(); } }, "🔄 Ulangi kuis"), h("a", { class: "btn soft", href: `#/${I.key}` }, "Kembali ke peta")),
+      h("hr", { style: { border: 0, borderTop: "2px dashed var(--line)", margin: "20px 0" } }),
+      h("h3", {}, "🎓 Buat sertifikatmu"), h("div", { class: "row", style: { justifyContent: "center" } }, name, h("button", { class: "btn", onclick: makeCert }, "Buat sertifikat")), cw));
+  };
+  show();
+  return h("div", { class: `island-${I.key}` }, crumbs(["🏠 Beranda", "#/"], [I.name, `#/${I.key}`], ["Kuis Akhir"]),
+    h("div", { class: "lesson-top" }, h("div", { class: "num" }, "🏆"), h("div", {}, h("h1", {}, "Kuis Akhir " + I.name), h("div", { class: "muted", style: { fontWeight: 700 } }, "Jawab dengan tenang. Kalau salah, baca penjelasannya ya!"))), box);
+}
+
+function certificate(I, name, score) {
+  const W = 1400, H = 990, cv = h("canvas", { width: W, height: H }), g = cv.getContext("2d");
+  const col = I.key === "integral" ? "#2ec4b6" : "#8e5cf7";
+  g.fillStyle = "#fff8ec"; g.fillRect(0, 0, W, H); g.strokeStyle = col; g.lineWidth = 26; g.strokeRect(30, 30, W - 60, H - 60); g.strokeStyle = "#ffd23f"; g.lineWidth = 8; g.strokeRect(66, 66, W - 132, H - 132);
+  const t = (s, y, size, c = "#26293d", w = 800) => { g.font = `${w} ${size}px "Baloo 2", "Nunito", sans-serif`; g.fillStyle = c; g.textAlign = "center"; g.fillText(s, W / 2, y); };
+  t("SERTIFIKAT", 220, 96, col); t("Petualang Matematika Ajaib", 285, 40, "#5b5f78", 700); t("diberikan kepada", 380, 36, "#5b5f78", 600);
+  t(name, 490, 92); g.strokeStyle = "#26293d"; g.lineWidth = 3; g.beginPath(); g.moveTo(W / 2 - 360, 520); g.lineTo(W / 2 + 360, 520); g.stroke();
+  t(`karena telah menyelesaikan ${I.name}`, 600, 44); t(`dengan skor ${score} dari ${I.quiz.length}`, 660, 40, col);
+  t(new Date().toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" }), 760, 32, "#5b5f78", 600);
+  const img = new Image(); img.onload = () => { g.drawImage(img, 120, H - 330, 220, 242); g.drawImage(img, W - 340, H - 330, 220, 242); };
+  img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(owlSVG("happy"));
+  t("Kak Owi 🦉", 870, 34, "#26293d", 700);
+  return cv;
+}
+
+// ---------- orang tua ----------
+function parents() {
+  return h("div", {}, crumbs(["🏠 Beranda", "#/"], ["Catatan untuk Orang Tua"]), h("h1", {}, "Catatan untuk Orang Tua"),
+    h("section", { class: "card story", html: `
+      <p><b>Tujuan halaman ini</b> adalah mengenalkan <b>ide dasar</b> integral dan matriks kepada anak kelas 5 SD. Kami tidak mengejar kemampuan mengerjakan soal SMA, tetapi pemahaman intuitif yang kuat.</p>
+      <ul>
+        <li><b>Integral</b> dikenalkan sebagai <i>menjumlahkan irisan-irisan tipis</i>: dari luas kotak, kolam, irisan di bawah kurva, jarak dari kecepatan, hingga air dari keran. Rumus yang diajarkan hanya tiga: garis datar (c × a), garis miring (a × a ÷ 2), dan lengkung x² (a³ ÷ 3) sebagai pengayaan.</li>
+        <li><b>Matriks</b> dikenalkan sebagai <i>tabel angka yang rapi</i>: baris, kolom, ordo, alamat elemen, penjumlahan, perkalian skalar, perkalian matriks (dengan cerita belanja), transformasi gambar, dan gambar piksel.</li>
+        <li>Prasyarat: perkalian dan pembagian sederhana, serta luas persegi panjang. Pecahan setengah (½) dipakai sesekali.</li>
+      </ul>
+      <p><b>Cara memakai:</b> ikuti urutan pelajaran. Setiap pelajaran berisi video bersuara, alat interaktif, dan satu soal. Dampingi anak saat menonton video dan ajak ia menjelaskan kembali dengan kata-katanya sendiri, karena itu cara terbaik untuk memastikan ia paham.</p>
+      <p><b>Suara narasi</b> memakai suara Bahasa Indonesia bawaan perangkat. Hasil terbaik di Google Chrome (laptop atau Android). Jika suara tidak terdengar, teks narasi tetap tampil di bawah video, dan suara bisa dinyalakan atau dimatikan dengan tombol 🔊 di pojok kanan atas.</p>
+      <p><b>Kemajuan dan bintang</b> disimpan di perangkat ini saja (tidak ada akun, tidak ada data yang dikirim).</p>` }),
+    h("div", { class: "row", style: { marginTop: "16px" } }, h("a", { class: "btn", href: "#/" }, "◀ Kembali ke beranda"),
+      h("button", { class: "btn white", onclick: () => { if (confirmReset()) { store.set("done", {}); updateStars(); toast("Kemajuan sudah diatur ulang."); } } }, "Atur ulang kemajuan")));
+}
+let resetArmed = 0;
+function confirmReset() { const now = Date.now(); if (now - resetArmed < 4000) return true; resetArmed = now; toast("Tekan sekali lagi untuk menghapus semua bintang."); return false; }
+function notFound() { return h("div", { class: "card center" }, h("h2", {}, "Halaman tidak ditemukan 🦉"), h("a", { class: "btn", href: "#/" }, "Ke beranda")); }
+
+// ---------- rute ----------
+function route() {
+  stopMedia();
+  const parts = (location.hash.replace(/^#\/?/, "") || "").split("/").filter(Boolean);
+  let view;
+  if (!parts.length) view = home();
+  else if (parts[0] === "orangtua") view = parents();
+  else if (ISLANDS[parts[0]]) { const I = ISLANDS[parts[0]]; view = !parts[1] ? islandPage(I) : parts[1] === "kuis" ? quizPage(I) : lessonPage(I, +parts[1]); }
+  else view = notFound();
+  app.replaceChildren(view); window.scrollTo(0, 0); app.focus({ preventScroll: true });
+  const title = $("h1", app); document.title = (title ? title.textContent + " · " : "") + "Matematika Ajaib";
+}
+window.addEventListener("hashchange", route);
+$("#soundBtn").addEventListener("click", () => { sound.set(!sound.on); toast(sound.on ? "🔊 Suara narasi menyala" : "🔇 Suara narasi dimatikan"); });
+sound.set(sound.on); updateStars();
+if (!sound.available()) { const b = $("#soundBtn"); b.title = "Browser ini tidak mendukung suara narasi"; }
+route();
+window.__ma = { ISLANDS, progress };
