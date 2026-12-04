@@ -45,6 +45,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .island-integral { --c: var(--teal); --c-d: var(--teal-d); --c-l: var(--teal-l); }
 .island-matriks { --c: var(--purple); --c-d: var(--purple-d); --c-l: var(--purple-l); }
 .island-turunan { --c: #f4840b; --c-d: #b45f06; --c-l: var(--orange-l); }
+.island-peluang { --c: #e0457b; --c-d: #a8265a; --c-l: #ffe6ef; }
 
 /* ---------- Top bar ---------- */
 .topbar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: 12px;

@@ -4,15 +4,16 @@ import { makePlayer } from "./player.js";
 import { integral } from "./integral.js";
 import { matriks } from "./matriks.js";
 import { turunan } from "./turunan.js";
+import { peluang } from "./peluang.js";
 
 // Materi disusun bertahap. Tambah materi baru: buat modulnya, masukkan ke ISLANDS dan ke salah satu tahap di STAGES.
-const ISLANDS = { integral, matriks, turunan };
+const ISLANDS = { integral, matriks, turunan, peluang };
 const STAGES = [
   { n: 1, name: "Tahap 1 · Pulau Pertama", sub: "Mulai dari sini. Boleh pilih yang mana dulu.", islands: [integral, matriks] },
-  { n: 2, name: "Tahap 2 · Pulau Perubahan", sub: "Paling seru setelah menyelesaikan Pulau Integral.", islands: [turunan], fresh: true },
+  { n: 2, name: "Tahap 2 · Pulau Perubahan", sub: "Paling seru setelah menyelesaikan Pulau Integral.", islands: [turunan] },
+  { n: 3, name: "Tahap 3 · Pulau Kemungkinan", sub: "Boleh dimulai kapan saja, tidak perlu menunggu pulau lain.", islands: [peluang], fresh: true },
 ];
 const SOON = [
-  ["🎲", "Peluang", "Seberapa besar kemungkinan dadu keluar angka 6?"],
   ["📐", "Trigonometri", "Mengukur tinggi pohon hanya dengan segitiga dan bayangan."],
   ["🧭", "Vektor", "Panah yang punya arah dan besar, rahasia navigasi kapal."],
   ["🔢", "Pangkat & Logaritma", "Angka yang tumbuh berlipat ganda, seperti bakteri."],
@@ -47,7 +48,7 @@ function home() {
   return h("div", {},
     h("section", { class: "hero" },
       h("div", {}, h("span", { class: "chip" }, "Untuk anak kelas 5 SD 🎒"), h("h1", {}, "Petualangan ", h("span", { style: { color: "var(--teal)" } }, "Matematika"), " ", h("span", { style: { color: "var(--purple)" } }, "Ajaib"), "!"),
-        h("p", {}, "Integral, matriks, turunan… biasanya dipelajari anak SMA dan kuliah. Tapi idenya sebenarnya sederhana! Bersama ", h("b", {}, "Kak Owi"), ", kamu akan menjelajahi pulau demi pulau: menonton video, bermain, dan mencoba sendiri.")),
+        h("p", {}, "Integral, matriks, turunan, peluang… biasanya dipelajari anak SMA dan kuliah. Tapi idenya sebenarnya sederhana! Bersama ", h("b", {}, "Kak Owi"), ", kamu akan menjelajahi pulau demi pulau: menonton video, bermain, dan mencoba sendiri.")),
       owlEl("hero-owl")),
     continueCard(),
     h("div", { class: "stats" },
@@ -63,7 +64,7 @@ function home() {
     h("section", { class: "how" },
       [["🎬", "Tonton video", "Ada suara Kak Owi yang menjelaskan"], ["🕹️", "Coba sendiri", "Geser, klik, dan lihat yang terjadi"], ["✅", "Jawab soal", "Dapatkan bintang ⭐ di setiap pelajaran"], ["🏆", "Kuis & sertifikat", "Selesaikan kuis untuk sertifikat"]]
         .map(([e, t, s]) => h("div", { class: "card" }, h("div", { class: "e" }, e), h("b", {}, t), h("div", { class: "muted", style: { fontSize: ".92rem" } }, s)))),
-    h("p", { class: "center muted", style: { marginTop: "22px" } }, "💡 Saran urutan: Pulau Integral → Pulau Matriks → Pulau Turunan. Setiap pelajaran sekitar 10–15 menit."));
+    h("p", { class: "center muted", style: { marginTop: "22px" } }, "💡 Saran urutan: Pulau Integral → Pulau Matriks → Pulau Turunan. Pulau Peluang boleh kapan saja. Setiap pelajaran sekitar 10–15 menit."));
 }
 
 // ---------- peta pulau ----------
@@ -178,13 +179,14 @@ function certificate(I, name, score) {
 function parents() {
   return h("div", {}, crumbs(["🏠 Beranda", "#/"], ["Catatan untuk Orang Tua"]), h("h1", {}, "Catatan untuk Orang Tua"),
     h("section", { class: "card story", html: `
-      <p><b>Tujuan halaman ini</b> adalah mengenalkan <b>ide dasar</b> matematika SMA (integral, matriks, turunan, dan materi lain yang menyusul) kepada anak kelas 5 SD. Kami tidak mengejar kemampuan mengerjakan soal SMA, tetapi pemahaman intuitif yang kuat.</p>
-      <p><b>Materi dibuka bertahap.</b> Tahap 1: Pulau Integral dan Pulau Matriks. Tahap 2: Pulau Turunan (sebaiknya setelah Pulau Integral, karena turunan adalah kebalikan integral). Berikutnya direncanakan: Peluang, Trigonometri, Vektor, serta Pangkat & Logaritma.</p>
+      <p><b>Tujuan halaman ini</b> adalah mengenalkan <b>ide dasar</b> matematika SMA (integral, matriks, turunan, peluang, dan materi lain yang menyusul) kepada anak kelas 5 SD. Kami tidak mengejar kemampuan mengerjakan soal SMA, tetapi pemahaman intuitif yang kuat.</p>
+      <p><b>Materi dibuka bertahap.</b> Tahap 1: Pulau Integral dan Pulau Matriks. Tahap 2: Pulau Turunan (sebaiknya setelah Pulau Integral, karena turunan adalah kebalikan integral). Tahap 3: Pulau Peluang (boleh dimulai kapan saja). Berikutnya direncanakan: Trigonometri, Vektor, serta Pangkat & Logaritma.</p>
       <ul>
         <li><b>Integral</b> dikenalkan sebagai <i>menjumlahkan irisan-irisan tipis</i>: dari luas kotak, kolam, irisan di bawah kurva, jarak dari kecepatan, hingga air dari keran. Rumus yang diajarkan hanya tiga: garis datar (c × a), garis miring (a × a ÷ 2), dan lengkung x² (a³ ÷ 3) sebagai pengayaan.</li>
         <li><b>Matriks</b> dikenalkan sebagai <i>tabel angka yang rapi</i>: baris, kolom, ordo, alamat elemen, penjumlahan, perkalian skalar, perkalian matriks (dengan cerita belanja), transformasi gambar, dan gambar piksel.</li>
         <li><b>Turunan</b> dikenalkan sebagai <i>seberapa cepat sesuatu berubah</i>: laju tumbuh tanaman, kemiringan (naik ÷ maju), kecepatan dari grafik jarak, garis singgung lewat "kaca pembesar", puncak (turunan = 0), lalu jurus cepat y = x² → y' = 2x dan hubungannya dengan integral. Bilangan negatif hanya disinggung sebagai "turun / minus".</li>
-        <li>Prasyarat: perkalian dan pembagian sederhana, serta luas persegi panjang. Pecahan setengah (½) dipakai sesekali.</li>
+        <li><b>Peluang</b> dikenalkan sebagai <i>seberapa besar kemungkinan sesuatu terjadi</i>: garis peluang 0 (mustahil) sampai 1 (pasti), peluang sebagai pecahan dan persen (koin, dadu, kelereng), percobaan berulang yang mendekati peluangnya, diagram pohon dua koin, tabel 36 pasangan dua dadu, dan permainan adil. Ada juga pesan bahwa undian dan judi dirancang merugikan pemain.</li>
+        <li>Prasyarat: perkalian dan pembagian sederhana, serta luas persegi panjang. Pecahan setengah (½) dipakai sesekali; Pulau Peluang memakai pecahan sederhana dan persen.</li>
       </ul>
       <p><b>Cara memakai:</b> ikuti urutan pelajaran. Setiap pelajaran berisi video bersuara, alat interaktif, dan satu soal. Dampingi anak saat menonton video dan ajak ia menjelaskan kembali dengan kata-katanya sendiri, karena itu cara terbaik untuk memastikan ia paham.</p>
       <p><b>Suara narasi</b> Kak Owi adalah rekaman suara AI Gemini (Google) yang natural, jadi terdengar sama di semua perangkat. Jika suatu saat sebuah rekaman belum tersedia, pemutar memakai suara Bahasa Indonesia bawaan perangkat. Teks narasi selalu tampil di bawah video, dan suara bisa dinyalakan atau dimatikan dengan tombol 🔊 di pojok kanan atas.</p>
